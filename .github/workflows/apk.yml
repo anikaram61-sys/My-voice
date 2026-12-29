@@ -38,7 +38,7 @@ jobs:
               compileSdk 34
               signingConfigs {
                   release {
-                      storeFile file('../../release.keystore')
+                      storeFile file('../release.keystore')
                       storePassword System.getenv('KEY_PASS')
                       keyAlias 'sawti'
                       keyPassword System.getenv('KEY_PASS')
