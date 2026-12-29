@@ -230,9 +230,11 @@ jobs:
           KEY_B64: ${{ secrets.KEY_B64 }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
-          export KEY_PASS="$(printf "%s" "$KEY_PASS" | tr -cd "a-f0-9")"
           if [ -n "$KEY_B64" ]; then
-            printf '%s' "$KEY_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > android/release.keystore
+            printf '%s' "$KEY_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > "$RUNNER_TEMP/key.der"
+            openssl ec -inform DER -in "$RUNNER_TEMP/key.der" -out "$RUNNER_TEMP/key.pem"
+            export KEY_PASS="${KEY_PASS:-sawti-build}"
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/key.pem" -in sawti-cert.pem -name sawti -passout env:KEY_PASS -out android/release.keystore
             gradle -p android assembleRelease --no-daemon
             cp android/app/build/outputs/apk/release/app-release.apk sawti.apk
           else
