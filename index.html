@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sawti: My Voice. Free talking pictures</title>
+<meta name="description" content="Free picture board that speaks for people who cannot talk. No sign up, no ads, works offline.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f1f5f4;color:#10201e}
+header{position:sticky;top:0;background:#0f766e;color:#fff;padding:10px 12px;z-index:2}
+.row{display:flex;gap:8px;align-items:center}
+h1{font-size:20px;margin:0;flex:1}
+button,select,input{font:inherit;border:0;border-radius:12px;padding:10px 12px}
+button{cursor:pointer;background:#fff;color:#10201e}
+#say{margin-top:8px}
+#text{flex:1;min-width:0}
+#quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px 12px 0}
+#quick button{font-size:18px;font-weight:700;color:#fff;padding:16px 4px}
+#tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 12px}
+#tabs button{white-space:nowrap}
+#tabs button.on{background:#0f766e;color:#fff}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px;padding:0 12px 16px}
+.tile{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;box-shadow:0 1px 4px #0002}
+.tile:active{transform:scale(.95)}
+.tile span{font-size:44px}
+.tile img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+footer{padding:0 12px 24px;display:flex;flex-wrap:wrap;gap:8px}
+footer p{width:100%;font-size:13px;color:#556;margin:4px 0}
+dialog{border:0;border-radius:16px;width:min(92vw,360px)}
+dialog input{width:100%;margin:6px 0;border:1px solid #bbb}
+</style></head><body>
+<header>
+ <div class="row"><h1>🗣️ Sawti</h1><select id="lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="ar">العربية</option></select></div>
+ <form class="row" id="say"><input id="text"><button id="speakBtn">🔊</button></form>
+</header>
+<div id="quick"></div>
+<nav id="tabs"></nav>
+<main id="grid"></main>
+<footer><button id="add"></button><button id="share"></button><p id="note"></p></footer>
+<dialog id="dlg"><form method="dialog">
+ <input id="word" maxlength="60">
+ <input id="photo" type="file" accept="image/*">
+ <div class="row"><button type="button" onclick="dlg.close('ok')" id="save" style="background:#0f766e;color:#fff"></button><button type="button" onclick="dlg.close('no')" id="cancel"></button></div>
+</form></dialog>
+<script>
+const L=['en','es','fr','ar'];
+// each entry: emoji, English, Spanish, French, Arabic
+const quick=[['✅','Yes','Sí','Oui','نعم','#15803d'],['❌','No','No','Non','لا','#475569'],['🆘','Help me!','¡Ayúdame!','Aidez-moi !','ساعدوني!','#b91c1c']];
+const cats=[
+ {n:['🙋','Needs','Necesidades','Besoins','احتياجات'],t:[
+  ['💧','I am thirsty','Tengo sed','J\'ai soif','أنا عطشان'],
+  ['🍽️','I am hungry','Tengo hambre','J\'ai faim','أنا جوعان'],
+  ['🚽','I need the toilet','Necesito ir al baño','Je dois aller aux toilettes','بدي الحمام'],
+  ['😴','I want to sleep','Quiero dormir','Je veux dormir','بدي نام'],
+  ['🥶','I am cold','Tengo frío','J\'ai froid','أنا بردان'],
+  ['🥵','I am hot','Tengo calor','J\'ai chaud','أنا شوبان'],
+  ['🚿','I want to wash','Quiero lavarme','Je veux me laver','بدي أغسل'],
+  ['🌳','I want to go outside','Quiero salir','Je veux sortir','بدي أطلع لبرا']]},
+ {n:['🩺','Health','Salud','Santé','الصحة'],t:[
+  ['🤕','I am in pain','Me duele','J\'ai mal','أنا موجوع'],
+  ['🧠','My head hurts','Me duele la cabeza','J\'ai mal à la tête','راسي بيوجعني'],
+  ['❤️','My chest hurts','Me duele el pecho','J\'ai mal à la poitrine','صدري بيوجعني'],
+  ['🤢','I feel sick','Tengo náuseas','J\'ai la nausée','حاسس بغثيان'],
+  ['😮‍💨','I cannot breathe well','No puedo respirar bien','J\'ai du mal à respirer','ما عم أقدر أتنفس منيح'],
+  ['💊','I need my medicine','Necesito mi medicina','J\'ai besoin de mon médicament','بدي الدوا'],
+  ['🧑‍⚕️','Please call a doctor','Llamen a un médico','Appelez un médecin','نادوا الدكتور'],
+  ['🛏️','Please move me','Muévanme, por favor','Changez-moi de position','غيّروا وضعيتي']]},
+ {n:['😊','Feelings','Emociones','Émotions','المشاعر'],t:[
+  ['😀','I am happy','Estoy feliz','Je suis content','أنا مبسوط'],
+  ['😢','I am sad','Estoy triste','Je suis triste','أنا زعلان'],
+  ['😨','I am scared','Tengo miedo','J\'ai peur','أنا خايف'],
+  ['😠','I am angry','Estoy enfadado','Je suis en colère','أنا معصب'],
+  ['🥱','I am tired','Estoy cansado','Je suis fatigué','أنا تعبان'],
+  ['🥰','I love you','Te quiero','Je t\'aime','بحبك']]},
+ {n:['👨‍👩‍👧','People & talk','Personas','Personnes','الناس'],t:[
+  ['👩','I want my mom','Quiero a mi mamá','Je veux ma maman','بدي ماما'],
+  ['👨','I want my dad','Quiero a mi papá','Je veux mon papa','بدي بابا'],
+  ['👋','Hello','Hola','Bonjour','مرحبا'],
+  ['🙏','Thank you','Gracias','Merci','شكراً'],
+  ['✋','Stop, please','Para, por favor','Arrête, s\'il te plaît','وقّف لو سمحت'],
+  ['🔁','Say it again, please','Repítelo, por favor','Répète, s\'il te plaît','عيدها لو سمحت']]}
+];
+const ui={
+ en:['Type anything to say…','Add my picture','Share','Word or sentence','Save','Cancel','My pictures','Free. No sign up, no ads. Your pictures stay on this phone. This app does not replace a speech therapist or emergency services.','Delete this picture?','Link copied','Could not save: storage is full'],
+ es:['Escribe lo que quieras decir…','Añadir mi foto','Compartir','Palabra o frase','Guardar','Cancelar','Mis fotos','Gratis. Sin registro ni anuncios. Tus fotos se quedan en este teléfono. No sustituye a un logopeda ni a los servicios de emergencia.','¿Borrar esta foto?','Enlace copiado','No se pudo guardar: memoria llena'],
+ fr:['Écrivez ce que vous voulez dire…','Ajouter ma photo','Partager','Mot ou phrase','Enregistrer','Annuler','Mes photos','Gratuit. Sans inscription ni publicité. Vos photos restent sur ce téléphone. Ne remplace ni un orthophoniste ni les urgences.','Supprimer cette photo ?','Lien copié','Impossible d\'enregistrer : mémoire pleine'],
+ ar:['اكتب أي شي بدك تقوله…','ضيف صورتي','مشاركة','كلمة أو جملة','حفظ','إلغاء','صوري','ببلاش، بدون تسجيل أو إعلانات. صورك بتضل على هالموبايل. التطبيق ما بيغني عن أخصائي النطق أو الإسعاف.','تحذف هالصورة؟','انتسخ الرابط','ما انحفظت: الذاكرة مليانة']
+};
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+let nav=(navigator.language||'en').slice(0,2);
+let lang=load('lang',L.includes(nav)?nav:'en'), cat=0, mine=load('mine',[]), del=false;
+function speak(s){
+ if(!s)return;
+ if(window.AndroidApp){AndroidApp.speak(s,lang);return}
+ if(!window.speechSynthesis)return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(s);
+ u.lang={en:'en-US',es:'es-ES',fr:'fr-FR',ar:'ar-SA'}[lang];
+ const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith(lang));
+ u.voice=v.find(x=>x.localService)||v[0]||null;
+ u.rate=.9; speechSynthesis.speak(u);
+}
+function btn(cls,icon,label,fn){
+ const b=document.createElement('button');b.type='button';b.className=cls;
+ if(icon){let e;if(icon.startsWith('data:image/')){e=document.createElement('img');e.src=icon;e.alt=''}else{e=document.createElement('span');e.textContent=icon}b.append(e)}
+ b.append(label);b.onclick=fn;return b;
+}
+function render(){
+ const i=L.indexOf(lang)+1,t=ui[lang];
+ document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
+ $('lang').value=lang;$('text').placeholder=t[0];$('add').textContent='➕ '+t[1];$('share').textContent='📤 '+t[2];
+ $('word').placeholder=t[3];$('save').textContent=t[4];$('cancel').textContent=t[5];$('note').textContent=t[7];
+ $('quick').replaceChildren(...quick.map(q=>{const b=btn('',null,q[0]+' '+q[i],()=>speak(q[i]));b.style.background=q[5];return b}));
+ const names=[...cats.map(c=>c.n[0]+' '+c.n[i]),'⭐ '+t[6]];
+ $('tabs').replaceChildren(...names.map((n,x)=>btn(x==cat?'on':'',null,n,()=>{cat=x;del=false;render()})));
+ $('grid').replaceChildren(...(cat<cats.length
+  ?cats[cat].t.map(a=>btn('tile',a[0],a[i],()=>speak(a[i])))
+  :mine.map((m,x)=>{const b=btn('tile',m.img||'⭐',m.w,()=>{if(!del)return speak(m.w);mine.splice(x,1);store('mine',mine);del=false;render()});if(del)b.style.outline='3px solid #b91c1c';return b})));
+ if(cat==cats.length&&mine.length)$('grid').append(btn('tile','🗑️','',()=>{del=!del;render()}));
+}
+$('lang').onchange=e=>{lang=e.target.value;store('lang',lang);render()};
+$('say').onsubmit=e=>{e.preventDefault();speak($('text').value.trim())};
+dlg.querySelector('form').onsubmit=e=>{e.preventDefault();dlg.close('ok')};
+$('add').onclick=()=>{$('word').value='';$('photo').value='';$('dlg').returnValue='';$('dlg').showModal()};
+function shrink(file){return new Promise(res=>{
+ if(!file)return res('');
+ const im=new Image(),url=URL.createObjectURL(file);
+ im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const s=Math.min(im.width,im.height);
+  c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,200,200);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.75))};
+ im.onerror=()=>res('');im.src=url;
+})}
+$('dlg').onclose=async()=>{
+ const w=$('word').value.trim();
+ if($('dlg').returnValue!='ok'||!w)return;
+ mine.push({w,img:await shrink($('photo').files[0])});
+ if(!store('mine',mine)){mine.pop();alert(ui[lang][10])}
+ cat=cats.length;render();
+};
+$('share').onclick=async()=>{
+ const d={title:'Sawti',text:'Free talking pictures for people who cannot speak.',url:location.href};
+ if(window.AndroidApp){AndroidApp.share(d.text);return}
+ try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);alert(ui[lang][9])}}catch{}
+};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script></body></html>
