@@ -231,7 +231,7 @@ jobs:
           KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           if [ -n "$KEY_B64" ]; then
-            echo "$KEY_B64" | base64 -d > android/release.keystore
+            printf '%s' "$KEY_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > android/release.keystore
             gradle -p android assembleRelease --no-daemon
             cp android/app/build/outputs/apk/release/app-release.apk sawti.apk
           else
