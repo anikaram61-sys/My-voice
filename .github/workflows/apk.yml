@@ -36,6 +36,16 @@ jobs:
           android {
               namespace 'app.sawti'
               compileSdk 34
+              signingConfigs {
+                  release {
+                      storeFile file('../../release.keystore')
+                      storePassword System.getenv('KEY_PASS')
+                      keyAlias 'sawti'
+                      keyPassword System.getenv('KEY_PASS')
+                  }
+              }
+              buildTypes { release { signingConfig signingConfigs.release } }
+              lint { checkReleaseBuilds false }
               defaultConfig {
                   applicationId 'app.sawti'
                   minSdk 24
@@ -48,6 +58,7 @@ jobs:
 
           cat > $P/AndroidManifest.xml <<'END'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <queries>
                   <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
               </queries>
@@ -70,6 +81,11 @@ jobs:
           import android.app.Activity;
           import android.content.Intent;
           import android.net.Uri;
+          import android.media.MediaPlayer;
+          import android.media.MediaRecorder;
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import java.io.File;
           import android.os.Bundle;
           import android.speech.tts.TextToSpeech;
           import android.webkit.JavascriptInterface;
@@ -133,6 +149,62 @@ jobs:
                   });
               }
 
+              private MediaRecorder recorder;
+              private MediaPlayer player;
+
+              private File rec(String key) {
+                  return new File(getFilesDir(), "rec_" + key.replaceAll("[^A-Za-z0-9_]", "") + ".m4a");
+              }
+
+              @JavascriptInterface
+              public boolean hasRec(String key) { return rec(key).length() > 0; }
+
+              @JavascriptInterface
+              public void deleteRec(String key) { rec(key).delete(); }
+
+              @JavascriptInterface
+              public synchronized boolean startRec(String key) {
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2));
+                      return false;
+                  }
+                  try {
+                      recorder = new MediaRecorder();
+                      recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+                      recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+                      recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+                      recorder.setOutputFile(rec(key).getAbsolutePath());
+                      recorder.prepare();
+                      recorder.start();
+                      return true;
+                  } catch (Exception e) {
+                      if (recorder != null) recorder.release();
+                      recorder = null;
+                      return false;
+                  }
+              }
+
+              @JavascriptInterface
+              public synchronized void stopRec() {
+                  if (recorder == null) return;
+                  try { recorder.stop(); } catch (RuntimeException e) { toast("Too short, try again."); }
+                  recorder.release();
+                  recorder = null;
+              }
+
+              @JavascriptInterface
+              public synchronized void playRec(String key) {
+                  try {
+                      if (player != null) player.release();
+                      player = new MediaPlayer();
+                      player.setDataSource(rec(key).getAbsolutePath());
+                      player.prepare();
+                      player.start();
+                  } catch (Exception e) {
+                      runOnUiThread(() -> toast("Could not play the recording."));
+                  }
+              }
+
               @JavascriptInterface
               public void share(String text) {
                   Intent i = new Intent(Intent.ACTION_SEND);
@@ -154,10 +226,21 @@ jobs:
           END
           sed -i "s#REPO#$GITHUB_REPOSITORY#" $P/java/app/sawti/MainActivity.java
       - name: Build
-        run: gradle -p android assembleDebug --no-daemon
+        env:
+          KEY_B64: ${{ secrets.KEY_B64 }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > android/release.keystore
+            gradle -p android assembleRelease --no-daemon
+            cp android/app/build/outputs/apk/release/app-release.apk sawti.apk
+          else
+            echo "::warning::No signing key yet. This APK cannot be updated in place."
+            gradle -p android assembleDebug --no-daemon
+            cp android/app/build/outputs/apk/debug/app-debug.apk sawti.apk
+          fi
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk sawti.apk
           gh release create "v$GITHUB_RUN_NUMBER" sawti.apk --title "Sawti $GITHUB_RUN_NUMBER" --latest

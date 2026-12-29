@@ -23,8 +23,8 @@ button{cursor:pointer;background:#fff;color:#10201e}
 #tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 12px}
 #tabs button{white-space:nowrap}
 #tabs button.on{background:#0f766e;color:#fff}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px;padding:0 12px 16px}
-.tile{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;box-shadow:0 1px 4px #0002}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--s,105px),100%),1fr));gap:10px;padding:0 12px 16px}
+.tile{position:relative;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;box-shadow:0 1px 4px #0002}
 .tile:active{transform:scale(.95)}
 .tile span{font-size:44px}
 .tile img{width:64px;height:64px;object-fit:cover;border-radius:10px}
@@ -32,13 +32,29 @@ footer{padding:0 12px 24px;display:flex;flex-wrap:wrap;gap:8px}
 footer p{width:100%;font-size:13px;color:#556;margin:4px 0}
 dialog{border:0;border-radius:16px;width:min(92vw,360px)}
 dialog input{width:100%;margin:6px 0;border:1px solid #bbb}
+.tile b{position:absolute;top:4px;inset-inline-end:6px;font-size:13px}
+#tools{display:flex;gap:8px;padding:0 12px 10px;flex-wrap:wrap}
+button.on{background:#0f766e!important;color:#fff}
+#strip{display:flex;gap:8px;align-items:center;padding:0 12px 10px}
+#words{flex:1;min-width:0;background:#fff;border-radius:12px;padding:12px;min-height:46px;font-size:18px}
+#pain{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px}
+#body{position:relative;width:240px;height:390px}
+#body svg{position:absolute;inset:0;fill:#cbdcd9}
+#body button{position:absolute;transform:translate(-50%,-50%);font-size:13px;padding:6px 8px;box-shadow:0 1px 4px #0004;white-space:nowrap}
+#faces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%;max-width:360px}
+#faces button{padding:8px 0;font-size:28px}
+#faces small{display:block;font-size:13px}
+#opt button{display:block;width:100%;margin:8px 0;border:1px solid #bbb}
+[hidden]{display:none!important}
 </style></head><body>
 <header>
- <div class="row"><h1>🗣️ Sawti</h1><select id="lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="ar">العربية</option></select></div>
+ <div class="row"><h1>🗣️ Sawti</h1><select id="lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="ar">العربية</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="tr">Türkçe</option></select><select id="size" aria-label="Button size"><option value="105">A</option><option value="160">A+</option><option value="300">A++</option></select></div>
  <form class="row" id="say"><input id="text"><button id="speakBtn">🔊</button></form>
 </header>
 <div id="quick"></div>
 <nav id="tabs"></nav>
+<div id="tools"><button id="build"></button><button id="edit"></button></div>
+<div id="strip" hidden><div id="words"></div><button id="play">🔊</button><button id="back">⌫</button></div>
 <main id="grid"></main>
 <footer><button id="add"></button><button id="share"></button><p id="note"></p></footer>
 <dialog id="dlg"><form method="dialog">
@@ -46,8 +62,9 @@ dialog input{width:100%;margin:6px 0;border:1px solid #bbb}
  <input id="photo" type="file" accept="image/*">
  <div class="row"><button type="button" onclick="dlg.close('ok')" id="save" style="background:#0f766e;color:#fff"></button><button type="button" onclick="dlg.close('no')" id="cancel"></button></div>
 </form></dialog>
+<dialog id="opt"></dialog>
 <script>
-const L=['en','es','fr','ar'];
+const L=['en','es','fr','ar','de','pt','tr'];
 // each entry: emoji, English, Spanish, French, Arabic
 const quick=[['✅','Yes','Sí','Oui','نعم','#15803d'],['❌','No','No','Non','لا','#475569'],['🆘','Help me!','¡Ayúdame!','Aidez-moi !','ساعدوني!','#b91c1c']];
 const cats=[
@@ -84,48 +101,169 @@ const cats=[
   ['✋','Stop, please','Para, por favor','Arrête, s\'il te plaît','وقّف لو سمحت'],
   ['🔁','Say it again, please','Repítelo, por favor','Répète, s\'il te plaît','عيدها لو سمحت']]}
 ];
+
+const words=[
+ ['🙂','I','Yo','Je','أنا','Ich','Eu','Ben'],['👉','want','quiero','veux','بدي','will','quero','istiyorum'],['🚫','don\'t want','no quiero','ne veux pas','ما بدي','will nicht','não quero','istemiyorum'],
+ ['➕','more','más','encore','كمان','mehr','mais','daha'],['🏁','finished','terminé','fini','خلص','fertig','acabou','bitti'],['💧','water','agua','de l\'eau','مي','Wasser','água','su'],
+ ['🍞','food','comida','manger','أكل','Essen','comida','yemek'],['🚽','toilet','baño','toilettes','الحمام','Toilette','banheiro','tuvalet'],['💊','medicine','medicina','médicament','الدوا','Medizin','remédio','ilaç'],
+ ['😴','sleep','dormir','dormir','نام','schlafen','dormir','uyumak'],['🚶','go','ir','aller','روح','gehen','ir','gitmek'],['🤝','help','ayuda','aide','مساعدة','Hilfe','ajuda','yardım'],
+ ['👩','mom','mamá','maman','ماما','Mama','mamãe','anne'],['👨','dad','papá','papa','بابا','Papa','papai','baba'],['🏠','home','casa','la maison','البيت','nach Hause','casa','ev'],
+ ['⏰','now','ahora','maintenant','هلأ','jetzt','agora','şimdi'],['🙏','please','por favor','s\'il te plaît','لو سمحت','bitte','por favor','lütfen'],['👍','good','bien','bien','منيح','gut','bom','iyi']];
+const newLang=[
+ // quick
+ [['Ja','Sim','Evet'],['Nein','Não','Hayır'],['Hilf mir!','Me ajude!','Yardım edin!']],
+ // needs
+ ['Ich habe Durst|Estou com sede|Susadım','Ich habe Hunger|Estou com fome|Acıktım','Ich muss auf die Toilette|Preciso ir ao banheiro|Tuvalete gitmem lazım','Ich möchte schlafen|Quero dormir|Uyumak istiyorum','Mir ist kalt|Estou com frio|Üşüyorum','Mir ist heiß|Estou com calor|Sıcakladım','Ich möchte mich waschen|Quero me lavar|Yıkanmak istiyorum','Ich möchte nach draußen|Quero ir lá fora|Dışarı çıkmak istiyorum'],
+ // health
+ ['Ich habe Schmerzen|Estou com dor|Ağrım var','Ich habe Kopfschmerzen|Estou com dor de cabeça|Başım ağrıyor','Ich habe Brustschmerzen|Estou com dor no peito|Göğsüm ağrıyor','Mir ist schlecht|Estou enjoado|Midem bulanıyor','Ich bekomme schlecht Luft|Não consigo respirar bem|Rahat nefes alamıyorum','Ich brauche meine Medizin|Preciso do meu remédio|İlacımı istiyorum','Bitte ruft einen Arzt|Chamem um médico, por favor|Lütfen doktor çağırın','Bitte dreht mich um|Mudem minha posição, por favor|Lütfen pozisyonumu değiştirin'],
+ // feelings
+ ['Ich bin glücklich|Estou feliz|Mutluyum','Ich bin traurig|Estou triste|Üzgünüm','Ich habe Angst|Estou com medo|Korkuyorum','Ich bin wütend|Estou com raiva|Kızgınım','Ich bin müde|Estou cansado|Yorgunum','Ich hab dich lieb|Eu te amo|Seni seviyorum'],
+ // people
+ ['Ich will zu Mama|Quero minha mãe|Annemi istiyorum','Ich will zu Papa|Quero meu pai|Babamı istiyorum','Hallo|Olá|Merhaba','Danke|Obrigado|Teşekkür ederim','Stopp, bitte|Pare, por favor|Dur lütfen','Sag das bitte noch mal|Repita, por favor|Tekrar söyle lütfen']];
+quick.forEach((q,i)=>q.splice(5,0,...newLang[0][i]));
+cats.forEach((c,x)=>c.t.forEach((a,i)=>a.push(...newLang[x+1][i].split('|'))));
+[['Bedürfnisse','Necessidades','İhtiyaçlar'],['Gesundheit','Saúde','Sağlık'],['Gefühle','Sentimentos','Duygular'],['Menschen','Pessoas','İnsanlar']].forEach((n,x)=>cats[x].n.push(...n));
+cats.push({n:['🧩','Words','Palabras','Mots','كلمات','Wörter','Palavras','Kelimeler'],t:words});
+// body parts: x%, y%, then one full sentence per language
+const parts=[
+ [50,9,'My head hurts','Me duele la cabeza','J\'ai mal à la tête','راسي بيوجعني','Mein Kopf tut weh','Minha cabeça dói','Başım ağrıyor'],
+ [50,20,'My throat hurts','Me duele la garganta','J\'ai mal à la gorge','حلقي بيوجعني','Mein Hals tut weh','Minha garganta dói','Boğazım ağrıyor'],
+ [50,30,'My chest hurts','Me duele el pecho','J\'ai mal à la poitrine','صدري بيوجعني','Meine Brust tut weh','Meu peito dói','Göğsüm ağrıyor'],
+ [50,44,'My stomach hurts','Me duele el estómago','J\'ai mal au ventre','بطني بيوجعني','Mein Bauch tut weh','Minha barriga dói','Karnım ağrıyor'],
+ [86,25,'My back hurts','Me duele la espalda','J\'ai mal au dos','ضهري بيوجعني','Mein Rücken tut weh','Minhas costas doem','Sırtım ağrıyor'],
+ [20,38,'My arm hurts','Me duele el brazo','J\'ai mal au bras','إيدي من فوق بتوجعني','Mein Arm tut weh','Meu braço dói','Kolum ağrıyor'],
+ [82,55,'My hand hurts','Me duele la mano','J\'ai mal à la main','كف إيدي بيوجعني','Meine Hand tut weh','Minha mão dói','Elim ağrıyor'],
+ [40,73,'My leg hurts','Me duele la pierna','J\'ai mal à la jambe','رجلي بتوجعني','Mein Bein tut weh','Minha perna dói','Bacağım ağrıyor'],
+ [61,94,'My foot hurts','Me duele el pie','J\'ai mal au pied','قدمي بتوجعني','Mein Fuß tut weh','Meu pé dói','Ayağım ağrıyor']];
+const partNames=['Head|Cabeza|Tête|الراس|Kopf|Cabeça|Baş','Throat|Garganta|Gorge|الحلق|Hals|Garganta|Boğaz','Chest|Pecho|Poitrine|الصدر|Brust|Peito|Göğüs','Stomach|Estómago|Ventre|البطن|Bauch|Barriga|Karın','Back|Espalda|Dos|الضهر|Rücken|Costas|Sırt','Arm|Brazo|Bras|الإيد|Arm|Braço|Kol','Hand|Mano|Main|الكف|Hand|Mão|El','Leg|Pierna|Jambe|الرجل|Bein|Perna|Bacak','Foot|Pie|Pied|القدم|Fuß|Pé|Ayak'].map(x=>x.split('|'));
+const painSay={en:'Pain level {n} out of 10',es:'Dolor {n} de 10',fr:'Douleur {n} sur 10',ar:'قوة الوجع {n} من 10',de:'Schmerzstärke {n} von 10',pt:'Dor {n} de 10',tr:'Ağrı 10 üzerinden {n}'};
+// sentences, edit, edit hint, favorites, pain tab, add/remove favorite, record, stop, delete recording, delete picture, close, microphone message
+const ux={
+ en:['Build a sentence','Edit','Tap a picture to change it','Favorites','Where it hurts','Favorite','Record our voice','Stop recording','Delete recording','Delete picture','Close','Allow the microphone, then try again'],
+ es:['Formar frase','Editar','Toca una imagen para cambiarla','Favoritos','Dónde duele','Favorito','Grabar nuestra voz','Parar','Borrar grabación','Borrar foto','Cerrar','Permite el micrófono e inténtalo de nuevo'],
+ fr:['Faire une phrase','Modifier','Touchez une image pour la modifier','Favoris','Où ça fait mal','Favori','Enregistrer notre voix','Arrêter','Supprimer l\'enregistrement','Supprimer la photo','Fermer','Autorisez le micro puis réessayez'],
+ ar:['ركّب جملة','تعديل','كبوس على صورة لتعدّلها','المفضلة','وين الوجع','مفضلة','سجّل بصوتنا','وقّف التسجيل','امسح التسجيل','امسح الصورة','سكّر','اسمح بالميكروفون وجرّب مرة تانية'],
+ de:['Satz bauen','Bearbeiten','Tippe ein Bild an, um es zu ändern','Favoriten','Wo tut es weh','Favorit','Eigene Stimme aufnehmen','Aufnahme stoppen','Aufnahme löschen','Bild löschen','Schließen','Mikrofon erlauben und erneut versuchen'],
+ pt:['Montar frase','Editar','Toque numa imagem para mudar','Favoritos','Onde dói','Favorito','Gravar nossa voz','Parar','Apagar gravação','Apagar foto','Fechar','Permita o microfone e tente de novo'],
+ tr:['Cümle kur','Düzenle','Değiştirmek için resme dokun','Favoriler','Neresi ağrıyor','Favori','Kendi sesimizi kaydet','Kaydı durdur','Kaydı sil','Resmi sil','Kapat','Mikrofona izin verip tekrar deneyin']};
 const ui={
  en:['Type anything to say…','Add my picture','Share','Word or sentence','Save','Cancel','My pictures','Free. No sign up, no ads. Your pictures stay on this phone. This app does not replace a speech therapist or emergency services.','Delete this picture?','Link copied','Could not save: storage is full'],
  es:['Escribe lo que quieras decir…','Añadir mi foto','Compartir','Palabra o frase','Guardar','Cancelar','Mis fotos','Gratis. Sin registro ni anuncios. Tus fotos se quedan en este teléfono. No sustituye a un logopeda ni a los servicios de emergencia.','¿Borrar esta foto?','Enlace copiado','No se pudo guardar: memoria llena'],
  fr:['Écrivez ce que vous voulez dire…','Ajouter ma photo','Partager','Mot ou phrase','Enregistrer','Annuler','Mes photos','Gratuit. Sans inscription ni publicité. Vos photos restent sur ce téléphone. Ne remplace ni un orthophoniste ni les urgences.','Supprimer cette photo ?','Lien copié','Impossible d\'enregistrer : mémoire pleine'],
+ de:['Schreib, was du sagen willst…','Eigenes Bild','Teilen','Wort oder Satz','Speichern','Abbrechen','Meine Bilder','Kostenlos. Ohne Anmeldung und Werbung. Deine Bilder bleiben auf diesem Handy. Ersetzt weder Logopädie noch den Notruf.','','Link kopiert','Speichern fehlgeschlagen: Speicher voll'],
+ pt:['Escreva o que quiser dizer…','Adicionar foto','Compartilhar','Palavra ou frase','Salvar','Cancelar','Minhas fotos','Grátis. Sem cadastro nem anúncios. Suas fotos ficam neste celular. Não substitui um fonoaudiólogo nem os serviços de emergência.','','Link copiado','Não foi possível salvar: memória cheia'],
+ tr:['Söylemek istediğini yaz…','Resim ekle','Paylaş','Kelime veya cümle','Kaydet','Vazgeç','Resimlerim','Ücretsiz. Kayıt ve reklam yok. Resimlerin bu telefonda kalır. Konuşma terapistinin veya acil servisin yerini tutmaz.','','Bağlantı kopyalandı','Kaydedilemedi: hafıza dolu'],
  ar:['اكتب أي شي بدك تقوله…','ضيف صورتي','مشاركة','كلمة أو جملة','حفظ','إلغاء','صوري','ببلاش، بدون تسجيل أو إعلانات. صورك بتضل على هالموبايل. التطبيق ما بيغني عن أخصائي النطق أو الإسعاف.','تحذف هالصورة؟','انتسخ الرابط','ما انحفظت: الذاكرة مليانة']
 };
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 let nav=(navigator.language||'en').slice(0,2);
-let lang=load('lang',L.includes(nav)?nav:'en'), cat=0, mine=load('mine',[]), del=false;
-function speak(s){
+let lang=load('lang',L.includes(nav)?nav:'en'), mine=load('mine',[]), favs=load('favs',[]), size=load('size','105');
+mine.forEach((m,x)=>m.id??='m'+Date.now()+'_'+x); store('mine',mine);
+let tab=favs.length?'fav':'c0', edit=false, building=false, sentence=[], part=null;
+const A=window.AndroidApp;
+function tts(s){
  if(!s)return;
- if(window.AndroidApp){AndroidApp.speak(s,lang);return}
+ if(A){A.speak(s,lang);return}
  if(!window.speechSynthesis)return;
  speechSynthesis.cancel();
  const u=new SpeechSynthesisUtterance(s);
- u.lang={en:'en-US',es:'es-ES',fr:'fr-FR',ar:'ar-SA'}[lang];
+ u.lang={en:'en-US',es:'es-ES',fr:'fr-FR',ar:'ar-SA',de:'de-DE',pt:'pt-BR',tr:'tr-TR'}[lang];
  const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith(lang));
  u.voice=v.find(x=>x.localService)||v[0]||null;
  u.rate=.9; speechSynthesis.speak(u);
+}
+// recordings: built-in tiles are recorded per language, own pictures once
+const rkey=t=>t.own?t.id:t.id+'_'+lang;
+const hasRec=k=>A?A.hasRec(k):!!load('rec_'+k,null);
+const delRec=k=>{if(A)A.deleteRec(k);else try{localStorage.removeItem('rec_'+k)}catch{}};
+let recorder=null, recording=false;
+async function recStart(k){
+ if(A)return A.startRec(k);
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true}), data=[];
+  recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>data.push(e.data);
+  recorder.onstop=()=>{stream.getTracks().forEach(x=>x.stop());const r=new FileReader();r.onload=()=>{if(!store('rec_'+k,r.result))alert(ui[lang][10])};r.readAsDataURL(new Blob(data,{type:recorder.mimeType}))};
+  recorder.start();return true;
+ }catch{return false}
+}
+function recStop(){if(!recording)return;recording=false;if(A)A.stopRec();else recorder.stop()}
+function say(t){
+ if(hasRec(rkey(t))){if(A)A.playRec(rkey(t));else new Audio(load('rec_'+rkey(t))).play().catch(()=>tts(t.w))}
+ else tts(t.w);
+}
+function all(){
+ const i=L.indexOf(lang)+1;
+ return [...cats.flatMap((c,x)=>c.t.map((a,n)=>({id:'c'+x+'_'+n,cat:'c'+x,icon:a[0],w:a[i]}))),
+  ...mine.map(m=>({id:m.id,cat:'mine',icon:m.img||'⭐',w:m.w,own:true}))];
 }
 function btn(cls,icon,label,fn){
  const b=document.createElement('button');b.type='button';b.className=cls;
  if(icon){let e;if(icon.startsWith('data:image/')){e=document.createElement('img');e.src=icon;e.alt=''}else{e=document.createElement('span');e.textContent=icon}b.append(e)}
  b.append(label);b.onclick=fn;return b;
 }
+function tile(t){
+ const b=btn('tile',t.icon,t.w,()=>{
+  if(edit)return options(t);
+  if(building){sentence.push(t);render()}
+  say(t);
+ });
+ const mark=(favs.includes(t.id)?'⭐':'')+(hasRec(rkey(t))?'🎙️':'');
+ if(mark){const m=document.createElement('b');m.textContent=mark;b.append(m)}
+ if(edit)b.style.outline='3px dashed #0f766e';
+ return b;
+}
+function options(t){
+ const d=$('opt'),x=ux[lang],k=rkey(t);
+ const title=document.createElement('strong');title.textContent=t.w;
+ const items=[btn('',null,(favs.includes(t.id)?'★ ':'☆ ')+x[5],()=>{favs=favs.includes(t.id)?favs.filter(f=>f!=t.id):[...favs,t.id];store('favs',favs);options(t);render()}),
+  btn('',null,recording?'⏹️ '+x[7]:'🎙️ '+x[6],async()=>{
+   if(recording){recStop();setTimeout(()=>{options(t);render()},300);return}
+   if(await recStart(k)){recording=true;options(t)}else alert(x[11]);
+  })];
+ if(!recording&&hasRec(k))items.push(btn('',null,'❌ '+x[8],()=>{delRec(k);options(t);render()}));
+ if(t.own&&!recording)items.push(btn('',null,'🗑️ '+x[9],()=>{delRec(k);mine=mine.filter(m=>m.id!=t.id);favs=favs.filter(f=>f!=t.id);store('mine',mine);store('favs',favs);d.close();render()}));
+ items.push(btn('',null,x[10],()=>d.close()));
+ d.replaceChildren(title,...items);
+ if(!d.open)d.showModal();
+}
+$('opt').onclose=()=>{recStop();setTimeout(render,300)};
+function painView(){
+ const i=L.indexOf(lang),box=document.createElement('div');box.id='pain';
+ const body=document.createElement('div');body.id='body';body.dir='ltr';
+ body.innerHTML='<svg viewBox="0 0 240 390"><circle cx="120" cy="38" r="32"/><rect x="106" y="62" width="28" height="24"/><rect x="72" y="80" width="96" height="130" rx="30"/><rect x="38" y="90" width="28" height="135" rx="14"/><rect x="174" y="90" width="28" height="135" rx="14"/><rect x="78" y="195" width="38" height="185" rx="18"/><rect x="124" y="195" width="38" height="185" rx="18"/></svg>';
+ parts.forEach((p,n)=>{const b=btn(part==n?'on':'',null,partNames[n][i],()=>{part=n;tts(p[i+2]);render()});b.style.left=p[0]+'%';b.style.top=p[1]+'%';body.append(b)});
+ const faces=document.createElement('div');faces.id='faces';
+ ['😀','🙂','😐','🙁','😣','😭'].forEach((f,x)=>{const n=x*2,b=btn('',null,f,()=>tts((part==null?'':parts[part][i+2]+'. ')+painSay[lang].replace('{n}',n)));const num=document.createElement('small');num.textContent=n;b.append(num);faces.append(b)});
+ box.append(body,faces);return box;
+}
 function render(){
- const i=L.indexOf(lang)+1,t=ui[lang];
+ const i=L.indexOf(lang)+1,t=ui[lang],x=ux[lang];
  document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
- $('lang').value=lang;$('text').placeholder=t[0];$('add').textContent='➕ '+t[1];$('share').textContent='📤 '+t[2];
+ document.documentElement.style.setProperty('--s',size+'px');
+ $('lang').value=lang;$('size').value=size;$('text').placeholder=t[0];$('add').textContent='➕ '+t[1];$('share').textContent='📤 '+t[2];
  $('word').placeholder=t[3];$('save').textContent=t[4];$('cancel').textContent=t[5];$('note').textContent=t[7];
- $('quick').replaceChildren(...quick.map(q=>{const b=btn('',null,q[0]+' '+q[i],()=>speak(q[i]));b.style.background=q[5];return b}));
- const names=[...cats.map(c=>c.n[0]+' '+c.n[i]),'⭐ '+t[6]];
- $('tabs').replaceChildren(...names.map((n,x)=>btn(x==cat?'on':'',null,n,()=>{cat=x;del=false;render()})));
- $('grid').replaceChildren(...(cat<cats.length
-  ?cats[cat].t.map(a=>btn('tile',a[0],a[i],()=>speak(a[i])))
-  :mine.map((m,x)=>{const b=btn('tile',m.img||'⭐',m.w,()=>{if(!del)return speak(m.w);mine.splice(x,1);store('mine',mine);del=false;render()});if(del)b.style.outline='3px solid #b91c1c';return b})));
- if(cat==cats.length&&mine.length)$('grid').append(btn('tile','🗑️','',()=>{del=!del;render()}));
+ $('build').textContent='🧩 '+x[0];$('build').className=building?'on':'';
+ $('edit').textContent='✏️ '+x[1];$('edit').className=edit?'on':'';$('edit').title=x[2];
+ $('strip').hidden=!building;$('words').textContent=sentence.map(s=>s.w).join(' ');
+ $('quick').replaceChildren(...quick.map(q=>{const b=btn('',null,q[0]+' '+q[i],()=>tts(q[i]));b.style.background=q[q.length-1];return b}));
+ const tabs=[['fav','⭐ '+x[3]],...cats.map((c,n)=>['c'+n,c.n[0]+' '+c.n[i]]),['pain','🤕 '+x[4]],['mine','🖼️ '+t[6]]];
+ $('tabs').replaceChildren(...tabs.map(([id,n])=>btn(id==tab?'on':'',null,n,()=>{tab=id;part=null;render()})));
+ if(tab=='pain')$('grid').replaceChildren(painView());
+ else{
+  const items=all();
+  $('grid').replaceChildren(...(tab=='fav'?favs.map(f=>items.find(a=>a.id==f)).filter(Boolean):items.filter(a=>a.cat==tab)).map(tile));
+  if(tab=='fav'&&!favs.length){const p=document.createElement('p');p.style.gridColumn='1/-1';p.textContent='✏️ '+x[1]+' → ☆ '+x[5];$('grid').append(p)}
+ }
 }
 $('lang').onchange=e=>{lang=e.target.value;store('lang',lang);render()};
-$('say').onsubmit=e=>{e.preventDefault();speak($('text').value.trim())};
+$('say').onsubmit=e=>{e.preventDefault();tts($('text').value.trim())};
+$('size').onchange=e=>{size=e.target.value;store('size',size);render()};
+$('build').onclick=()=>{building=!building;edit=false;sentence=[];if(building)tab='c4';render()};
+$('edit').onclick=()=>{edit=!edit;building=false;sentence=[];render()};
+$('back').onclick=()=>{sentence.pop();render()};
+$('play').onclick=()=>tts(sentence.map(s=>s.w).join(' '));
 dlg.querySelector('form').onsubmit=e=>{e.preventDefault();dlg.close('ok')};
 $('add').onclick=()=>{$('word').value='';$('photo').value='';$('dlg').returnValue='';$('dlg').showModal()};
 function shrink(file){return new Promise(res=>{
@@ -138,9 +276,9 @@ function shrink(file){return new Promise(res=>{
 $('dlg').onclose=async()=>{
  const w=$('word').value.trim();
  if($('dlg').returnValue!='ok'||!w)return;
- mine.push({w,img:await shrink($('photo').files[0])});
+ mine.push({id:'m'+Date.now(),w,img:await shrink($('photo').files[0])});
  if(!store('mine',mine)){mine.pop();alert(ui[lang][10])}
- cat=cats.length;render();
+ tab='mine';render();
 };
 $('share').onclick=async()=>{
  const d={title:'Sawti',text:'Free talking pictures for people who cannot speak.',url:location.href};
